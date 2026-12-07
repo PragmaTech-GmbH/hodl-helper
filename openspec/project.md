@@ -48,16 +48,19 @@ ounce), the Vanguard FTSE All-World UCITS ETF (EUR) and the DAX, S&P 500 and EUR
   ~0.1–0.5 % of spot.
 
 ## Important Constraints
-- Must work without a backend and without secrets (repository is public).
+- Must work without secrets (repository is public). The only server-side code is the stateless Netlify
+  Function `netlify/functions/coingecko.mjs`, a cached proxy for CoinGecko (see below).
 - CoinGecko public API: no key, history limited to the last 365 days, rate limit of a few requests per
-  minute (HTTP 429 after roughly 5 quick requests). Keep CoinGecko requests per refresh small
-  (currently 4), refresh no more than every 5 minutes, and cache responses in `localStorage` for 4 minutes
-  so that reloads do not refetch.
+  minute per IP (HTTP 429 after roughly 5 quick requests). The browser never calls CoinGecko directly: it
+  calls the same-origin proxy `/api/coingecko/:coin/:currency`, which allows only the shown coins and
+  currencies and is cached in the Netlify CDN for 4 minutes (stale for up to 1 hour while it refreshes).
+  Keep CoinGecko requests per refresh small (currently 4), refresh no more than every 5 minutes, and
+  cache responses in `localStorage` for 4 minutes so that reloads do not refetch.
 - onvista's API is undocumented and may change. Its terms restrict content usage; the price-history
   endpoint returns HTTP 403 and must not be used. Only the snapshot endpoint is used. Acceptable for a
   personal dashboard; the page credits onvista and states "Keine Anlageberatung".
 
 ## External Dependencies
-- CoinGecko public API v3 — `https://api.coingecko.com/api/v3` (`Access-Control-Allow-Origin: *`).
+- CoinGecko public API v3 — `https://api.coingecko.com/api/v3`, called only by the Netlify Function.
 - onvista API — `https://api.onvista.de/api/v1` (`Access-Control-Allow-Origin: *`).
-- Netlify for hosting.
+- Netlify for hosting and the CoinGecko proxy function.

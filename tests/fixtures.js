@@ -1,4 +1,4 @@
-// Stubbed CoinGecko and onvista responses. The browser clock is pinned to NOW, so the expected
+// Stubbed CoinGecko (via the proxy) and onvista responses. The browser clock is pinned to NOW, so the expected
 // percentages in the specs follow directly from the prices below.
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -70,18 +70,14 @@ async function stubApis(page, { coingeckoStatus = 200, onvistaStatus = 200 } = {
   const requests = [];
   await page.route((url) => url.hostname !== 'localhost', (route) => route.abort());
 
-  await page.route('https://api.coingecko.com/**', (route) => {
+  // The CoinGecko proxy (netlify/functions/coingecko.mjs) is same-origin: /api/coingecko/:coin/:currency.
+  await page.route('**/api/coingecko/**', (route) => {
     const url = new URL(route.request().url());
     requests.push(url.href);
-    if (coingeckoStatus === 429) {
-      // The real 429 has no CORS header, so the browser reports a network error. Fulfilled responses
-      // skip the CORS check, so the network error is emulated directly.
-      return route.abort('failed');
-    }
-    const id = url.pathname.split('/')[4];
-    const scale = SCALE[`${id}:${url.searchParams.get('vs_currency')}`];
-    if (coingeckoStatus !== 200 || !scale) return route.fulfill({ status: coingeckoStatus === 200 ? 404 : coingeckoStatus, headers: CORS });
-    return route.fulfill({ json: marketChart(scale), headers: CORS });
+    const [coin, currency] = url.pathname.split('/').slice(3);
+    const scale = SCALE[`${coin}:${currency}`];
+    if (coingeckoStatus !== 200 || !scale) return route.fulfill({ status: coingeckoStatus === 200 ? 404 : coingeckoStatus });
+    return route.fulfill({ json: marketChart(scale) });
   });
 
   await page.route('https://api.onvista.de/**', (route) => {

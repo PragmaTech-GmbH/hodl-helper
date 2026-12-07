@@ -1,6 +1,7 @@
 'use strict';
 
-const COINGECKO = 'https://api.coingecko.com/api/v3';
+// Same-origin proxy with a shared CDN cache (netlify/functions/coingecko.mjs), see coinQuote.
+const COINGECKO = '/api/coingecko';
 const ONVISTA = 'https://api.onvista.de/api/v1';
 const DAY = 24 * 60 * 60 * 1000;
 const REFRESH_MS = 5 * 60 * 1000;
@@ -57,9 +58,10 @@ async function getJson(url) {
   try {
     response = await fetch(url);
   } catch {
-    // A rate limit (HTTP 429) also ends up here: CoinGecko sends it without a CORS header.
+    // A rate limit (HTTP 429) of a cross-origin API without a CORS header also ends up here.
     throw new Error('nicht erreichbar oder Limit erreicht');
   }
+  if (response.status === 429) throw new Error('nicht erreichbar oder Limit erreicht');
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
 }
@@ -95,7 +97,8 @@ function writeCache(key, value) {
 }
 
 // The CoinGecko public API allows only a few requests per minute, so a few reloads of the page would
-// run into HTTP 429. Responses are kept in localStorage for CACHE_MAX_AGE_MS.
+// run into HTTP 429. Responses are kept in localStorage for CACHE_MAX_AGE_MS, in addition to the
+// shared CDN cache of the proxy.
 async function cachedJson(url) {
   const cached = readCache(url);
   if (cached && Date.now() - cached.at < CACHE_MAX_AGE_MS) return cached.data;
@@ -105,9 +108,8 @@ async function cachedJson(url) {
 }
 
 async function coinQuote(id, currency) {
-  const { prices } = await cachedJson(
-    `${COINGECKO}/coins/${id}/market_chart?vs_currency=${currency}&days=365&interval=daily`,
-  );
+  // The proxy requests market_chart with vs_currency, days=365 and interval=daily.
+  const { prices } = await cachedJson(`${COINGECKO}/${id}/${currency}`);
   // Daily points sit at 00:00 UTC; the last point is the live price.
   const [updated, current] = prices.at(-1);
   const startOfYear = Date.UTC(new Date(updated).getUTCFullYear(), 0, 1);

@@ -52,5 +52,7 @@ Build command und Publish directory kommen aus `netlify.toml`: kein Build, das R
 
 ## Einschränkungen
 
-- CoinGecko (Public API, ohne Key) liefert max. 365 Tage Historie und hat ein Rate-Limit von wenigen Requests pro Minute.
+- CoinGecko (Public API, ohne Key) liefert max. 365 Tage Historie und hat ein Rate-Limit von wenigen Requests pro Minute pro IP.
+  Darum laufen die Requests über die Netlify Function `netlify/functions/coingecko.mjs` (`/api/coingecko/:coin/:currency`):
+  Sie cached die Antworten im Netlify-CDN für 4 Minuten, so teilen sich alle Besucher einen Request pro Coin und Währung.
 - Die onvista-API ist nicht offiziell dokumentiert und kann sich ändern. Laut onvista-AGB ist die Nutzung der Inhalte eingeschränkt – für mehr als den Privatgebrauch eine lizenzierte Quelle verwenden.
