@@ -12,7 +12,7 @@ on 2026-11-06 and send `Access-Control-Allow-Origin: *`.
 | Bitcoin USD/EUR | CoinGecko `market_chart` (365 days, daily) | Free, keyless, CORS, history included |
 | Gold | CoinGecko `pax-gold` (PAXG, 1 token = 1 oz) | No free keyless CORS spot-metal API with history |
 | Silver | CoinGecko `kinesis-silver` (KAG, 1 token = 1 oz) | Same as gold |
-| ETF | onvista `GET https://api.onvista.de/api/v1/funds/ISIN:IE00BK5BQT80/snapshot` | Yahoo/Stooq have no CORS or block bots |
+| ETF | onvista `GET https://api.onvista.de/api/v1/instruments/FUND/ISIN:IE00BK5BQT80/snapshot` | Yahoo/Stooq have no CORS or block bots |
 | DAX, S&P 500, EURO STOXX 50 | onvista `GET .../indices/ISIN:<isin>/snapshot` (`DE0008469008`, `US78378X1072`, `EU0009658145`) | Same endpoint shape and performance fields as the ETF; checked 2026-11-06 |
 
 Rejected alternatives:
@@ -30,7 +30,7 @@ CoinGecko `market_chart` returns `{ "prices": [[timestampMs, price], ...] }`, as
 current price and timestamp, so no extra `simple/price` call is needed (4 CoinGecko requests per
 refresh).
 
-onvista snapshot fields (same for `funds` and `indices`):
+onvista snapshot fields (same for `instruments/FUND` and `indices`):
 - `quote.last` — current price
 - `quote.isoCurrency` — `"EUR"`
 - `quote.datetimeLast` — ISO timestamp

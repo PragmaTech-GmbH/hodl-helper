@@ -47,7 +47,7 @@ function snapshot({ last, currency, today, yesterday, w1, w4, ytd }) {
 }
 
 const ONVISTA = {
-  'funds/ISIN:IE00BK5BQT80': snapshot({
+  'instruments/FUND/ISIN:IE00BK5BQT80': snapshot({
     last: 164.5, currency: 'EUR', today: 0.62, yesterday: -3.86, w1: -4.06, w4: -5.61, ytd: 12.49,
   }),
   'indices/ISIN:DE0008469008': snapshot({

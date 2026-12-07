@@ -38,7 +38,7 @@ const TILES = [
   { name: 'Bitcoin', unit: 'in EUR', logo: LOGOS.btc, load: () => coinQuote('bitcoin', 'eur') },
   { name: 'Gold', unit: '1 Feinunze · EUR', logo: LOGOS.gold, load: () => coinQuote('pax-gold', 'eur') },
   { name: 'Silber', unit: '1 Feinunze · EUR', logo: LOGOS.silver, load: () => coinQuote('kinesis-silver', 'eur') },
-  { name: 'All-World', unit: 'Vanguard · EUR', logo: LOGOS.world, load: () => onvistaQuote('funds', 'IE00BK5BQT80') },
+  { name: 'All-World', unit: 'Vanguard · EUR', logo: LOGOS.world, load: () => onvistaQuote('instruments/FUND', 'IE00BK5BQT80') },
   { name: 'DAX', unit: 'Index · Punkte', logo: LOGOS.dax, load: () => onvistaQuote('indices', 'DE0008469008') },
   { name: 'S&amp;P 500', unit: 'Index · Punkte', logo: LOGOS.spx, load: () => onvistaQuote('indices', 'US78378X1072') },
   { name: 'Euro Stoxx 50', unit: 'Index · Punkte', logo: LOGOS.stoxx, load: () => onvistaQuote('indices', 'EU0009658145') },
@@ -125,7 +125,9 @@ async function coinQuote(id, currency) {
   };
 }
 
-// kind is the onvista instrument type ('funds', 'indices'); index levels are points, not a currency.
+// kind is the onvista path for the instrument type ('instruments/FUND', 'indices'); index levels are points,
+// not a currency. Funds use the generic instruments path: onvista answers every request to the
+// funds/... path with HTTP 429, also the first one.
 async function onvistaQuote(kind, isin) {
   const { quote, cnPerformance } = await getJson(`${ONVISTA}/${kind}/ISIN:${isin}/snapshot`);
   return {
