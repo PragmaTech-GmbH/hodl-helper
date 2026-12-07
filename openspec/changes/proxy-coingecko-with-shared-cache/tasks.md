@@ -6,4 +6,4 @@
 
 ## 2. Verification
 - [x] 2.1 Playwright tests pass
-- [ ] 2.2 Deploy preview: all 4 CoinGecko tiles load, repeated requests are served from the CDN cache
+- [x] 2.2 Deploy preview: all 4 CoinGecko tiles load, repeated requests are served from the CDN cache
