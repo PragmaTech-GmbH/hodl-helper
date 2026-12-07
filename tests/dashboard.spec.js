@@ -67,8 +67,18 @@ test('a failing onvista only breaks the ETF and index tiles', async ({ page }) =
   }
 });
 
+test('a rate-limited proxy falls back to CoinGecko directly', async ({ page }) => {
+  const requests = await openDashboard(page, { proxyStatus: 429 });
+
+  for (const name of ['in USD', 'in EUR', 'Gold', 'Silber']) {
+    await expect(tile(page, name).locator('.value')).toHaveText('+2,00 %');
+  }
+  expect(requests.filter((url) => url.includes('/api/coingecko/')).length).toBe(4);
+  expect(requests.filter((url) => url.includes('api.coingecko.com')).length).toBe(4);
+});
+
 test('a rate-limited CoinGecko shows a readable error', async ({ page }) => {
-  await openDashboard(page, { coingeckoStatus: 429 });
+  await openDashboard(page, { proxyStatus: 429, coingeckoStatus: 429 });
 
   for (const name of ['in USD', 'in EUR', 'Gold', 'Silber']) {
     await expect(tile(page, name).locator('.error')).toHaveText('Nicht verfügbar (nicht erreichbar oder Limit erreicht)');

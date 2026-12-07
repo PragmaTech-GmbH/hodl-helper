@@ -1,4 +1,4 @@
-// Stubbed CoinGecko and onvista responses. The browser clock is pinned to NOW, so the expected
+// Stubbed CoinGecko (via the proxy) and onvista responses. The browser clock is pinned to NOW, so the expected
 // percentages in the specs follow directly from the prices below.
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -47,7 +47,7 @@ function snapshot({ last, currency, today, yesterday, w1, w4, ytd }) {
 }
 
 const ONVISTA = {
-  'funds/ISIN:IE00BK5BQT80': snapshot({
+  'instruments/FUND/ISIN:IE00BK5BQT80': snapshot({
     last: 164.5, currency: 'EUR', today: 0.62, yesterday: -3.86, w1: -4.06, w4: -5.61, ytd: 12.49,
   }),
   'indices/ISIN:DE0008469008': snapshot({
@@ -66,10 +66,22 @@ const CORS = { 'access-control-allow-origin': '*' };
 // Routes every request that leaves localhost: CoinGecko and onvista get fixtures (or the given
 // status), anything else is aborted so no test touches the real network.
 // Returns the list of CoinGecko and onvista URLs the page requested.
-async function stubApis(page, { coingeckoStatus = 200, onvistaStatus = 200 } = {}) {
+// proxyStatus is for the CoinGecko proxy, coingeckoStatus for the direct CoinGecko fallback.
+async function stubApis(page, { proxyStatus = 200, coingeckoStatus = 200, onvistaStatus = 200 } = {}) {
   const requests = [];
   await page.route((url) => url.hostname !== 'localhost', (route) => route.abort());
 
+  // The CoinGecko proxy (netlify/functions/coingecko.mjs) is same-origin: /api/coingecko/:coin/:currency.
+  await page.route('**/api/coingecko/**', (route) => {
+    const url = new URL(route.request().url());
+    requests.push(url.href);
+    const [coin, currency] = url.pathname.split('/').slice(3);
+    const scale = SCALE[`${coin}:${currency}`];
+    if (proxyStatus !== 200 || !scale) return route.fulfill({ status: proxyStatus === 200 ? 404 : proxyStatus });
+    return route.fulfill({ json: marketChart(scale) });
+  });
+
+  // Direct CoinGecko, the fallback when the proxy fails.
   await page.route('https://api.coingecko.com/**', (route) => {
     const url = new URL(route.request().url());
     requests.push(url.href);
