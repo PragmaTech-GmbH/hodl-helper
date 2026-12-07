@@ -6,6 +6,10 @@
 // minutes.
 //
 // Only the coins and currencies the dashboard shows are allowed, so this is not an open proxy.
+//
+// Netlify shares its outgoing IPs with other sites, so CoinGecko can also limit this function. An
+// optional free CoinGecko Demo API key in the Netlify environment variable COINGECKO_DEMO_API_KEY moves
+// the limit from the IP to the key. Without it the function calls the public API.
 
 const ALLOWED_COINS = new Set(['bitcoin', 'pax-gold', 'kinesis-silver']);
 const ALLOWED_CURRENCIES = new Set(['usd', 'eur']);
@@ -20,7 +24,10 @@ export default async (_request, context) => {
   const upstreamUrl = `${UPSTREAM}/${coin}/market_chart?vs_currency=${currency}&days=365&interval=daily`;
   let upstreamResponse;
   try {
-    upstreamResponse = await fetch(upstreamUrl, { headers: { accept: 'application/json' } });
+    const demoApiKey = process.env.COINGECKO_DEMO_API_KEY;
+    upstreamResponse = await fetch(upstreamUrl, {
+      headers: { accept: 'application/json', ...(demoApiKey && { 'x-cg-demo-api-key': demoApiKey }) },
+    });
   } catch {
     return Response.json({ error: 'upstream not reachable' }, { status: 502, headers: { 'cache-control': 'no-store' } });
   }

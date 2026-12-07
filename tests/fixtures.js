@@ -66,7 +66,8 @@ const CORS = { 'access-control-allow-origin': '*' };
 // Routes every request that leaves localhost: CoinGecko and onvista get fixtures (or the given
 // status), anything else is aborted so no test touches the real network.
 // Returns the list of CoinGecko and onvista URLs the page requested.
-async function stubApis(page, { coingeckoStatus = 200, onvistaStatus = 200 } = {}) {
+// proxyStatus is for the CoinGecko proxy, coingeckoStatus for the direct CoinGecko fallback.
+async function stubApis(page, { proxyStatus = 200, coingeckoStatus = 200, onvistaStatus = 200 } = {}) {
   const requests = [];
   await page.route((url) => url.hostname !== 'localhost', (route) => route.abort());
 
@@ -76,8 +77,23 @@ async function stubApis(page, { coingeckoStatus = 200, onvistaStatus = 200 } = {
     requests.push(url.href);
     const [coin, currency] = url.pathname.split('/').slice(3);
     const scale = SCALE[`${coin}:${currency}`];
-    if (coingeckoStatus !== 200 || !scale) return route.fulfill({ status: coingeckoStatus === 200 ? 404 : coingeckoStatus });
+    if (proxyStatus !== 200 || !scale) return route.fulfill({ status: proxyStatus === 200 ? 404 : proxyStatus });
     return route.fulfill({ json: marketChart(scale) });
+  });
+
+  // Direct CoinGecko, the fallback when the proxy fails.
+  await page.route('https://api.coingecko.com/**', (route) => {
+    const url = new URL(route.request().url());
+    requests.push(url.href);
+    if (coingeckoStatus === 429) {
+      // The real 429 has no CORS header, so the browser reports a network error. Fulfilled responses
+      // skip the CORS check, so the network error is emulated directly.
+      return route.abort('failed');
+    }
+    const id = url.pathname.split('/')[4];
+    const scale = SCALE[`${id}:${url.searchParams.get('vs_currency')}`];
+    if (coingeckoStatus !== 200 || !scale) return route.fulfill({ status: coingeckoStatus === 200 ? 404 : coingeckoStatus, headers: CORS });
+    return route.fulfill({ json: marketChart(scale), headers: CORS });
   });
 
   await page.route('https://api.onvista.de/**', (route) => {

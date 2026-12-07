@@ -1,7 +1,9 @@
 'use strict';
 
-// Same-origin proxy with a shared CDN cache (netlify/functions/coingecko.mjs), see coinQuote.
-const COINGECKO = '/api/coingecko';
+// Same-origin proxy with a shared CDN cache (netlify/functions/coingecko.mjs). If it fails, the browser
+// calls CoinGecko directly: the rate limit is per IP, so the two have independent limits.
+const COINGECKO_PROXY = '/api/coingecko';
+const COINGECKO = 'https://api.coingecko.com/api/v3';
 const ONVISTA = 'https://api.onvista.de/api/v1';
 const DAY = 24 * 60 * 60 * 1000;
 const REFRESH_MS = 5 * 60 * 1000;
@@ -98,18 +100,29 @@ function writeCache(key, value) {
 
 // The CoinGecko public API allows only a few requests per minute, so a few reloads of the page would
 // run into HTTP 429. Responses are kept in localStorage for CACHE_MAX_AGE_MS, in addition to the
-// shared CDN cache of the proxy.
-async function cachedJson(url) {
-  const cached = readCache(url);
+// shared CDN cache of the proxy. The urls are tried in order until one answers.
+async function cachedJson(cacheKey, urls) {
+  const cached = readCache(cacheKey);
   if (cached && Date.now() - cached.at < CACHE_MAX_AGE_MS) return cached.data;
-  const data = await getJson(url);
-  writeCache(url, { at: Date.now(), data });
-  return data;
+  let lastError;
+  for (const url of urls) {
+    try {
+      const data = await getJson(url);
+      writeCache(cacheKey, { at: Date.now(), data });
+      return data;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError;
 }
 
 async function coinQuote(id, currency) {
-  // The proxy requests market_chart with vs_currency, days=365 and interval=daily.
-  const { prices } = await cachedJson(`${COINGECKO}/${id}/${currency}`);
+  // The proxy requests the same market_chart URL as the direct fallback.
+  const { prices } = await cachedJson(`coingecko:${id}:${currency}`, [
+    `${COINGECKO_PROXY}/${id}/${currency}`,
+    `${COINGECKO}/coins/${id}/market_chart?vs_currency=${currency}&days=365&interval=daily`,
+  ]);
   // Daily points sit at 00:00 UTC; the last point is the live price.
   const [updated, current] = prices.at(-1);
   const startOfYear = Date.UTC(new Date(updated).getUTCFullYear(), 0, 1);

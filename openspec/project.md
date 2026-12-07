@@ -54,6 +54,8 @@ ounce), the Vanguard FTSE All-World UCITS ETF (EUR) and the DAX, S&P 500 and EUR
   minute per IP (HTTP 429 after roughly 5 quick requests). The browser never calls CoinGecko directly: it
   calls the same-origin proxy `/api/coingecko/:coin/:currency`, which allows only the shown coins and
   currencies and is cached in the Netlify CDN for 4 minutes (stale for up to 1 hour while it refreshes).
+  If the proxy fails, the browser calls CoinGecko directly. The function uses the optional Netlify
+  environment variable `COINGECKO_DEMO_API_KEY` (never committed).
   Keep CoinGecko requests per refresh small (currently 4), refresh no more than every 5 minutes, and
   cache responses in `localStorage` for 4 minutes so that reloads do not refetch.
 - onvista's API is undocumented and may change. Its terms restrict content usage; the price-history
@@ -61,6 +63,7 @@ ounce), the Vanguard FTSE All-World UCITS ETF (EUR) and the DAX, S&P 500 and EUR
   personal dashboard; the page credits onvista and states "Keine Anlageberatung".
 
 ## External Dependencies
-- CoinGecko public API v3 — `https://api.coingecko.com/api/v3`, called only by the Netlify Function.
+- CoinGecko public API v3 — `https://api.coingecko.com/api/v3`, called by the Netlify Function and as a
+  fallback by the browser (`Access-Control-Allow-Origin: *`).
 - onvista API — `https://api.onvista.de/api/v1` (`Access-Control-Allow-Origin: *`).
 - Netlify for hosting and the CoinGecko proxy function.
