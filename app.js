@@ -5,6 +5,9 @@
 const COINGECKO_PROXY = '/api/coingecko';
 const COINGECKO = 'https://api.coingecko.com/api/v3';
 const ONVISTA = 'https://api.onvista.de/api/v1';
+// onvista's id for the Tradegate listing of the All-World ETF. Without it onvista selects the exchange
+// itself, which can be one that trades in USD.
+const TRADEGATE_ALL_WORLD = 264715168;
 const DAY = 24 * 60 * 60 * 1000;
 const REFRESH_MS = 5 * 60 * 1000;
 // Just under the refresh interval, so reloads reuse cached data but the 5-minute refresh refetches.
@@ -37,14 +40,14 @@ const LOGOS = {
 };
 
 const TILES = [
-  { name: 'Bitcoin', unit: 'in USD', logo: LOGOS.btc, load: () => coinQuote('bitcoin', 'usd') },
-  { name: 'Bitcoin', unit: 'in EUR', logo: LOGOS.btc, load: () => coinQuote('bitcoin', 'eur') },
-  { name: 'Gold', unit: '1 Feinunze · EUR', logo: LOGOS.gold, load: () => coinQuote('pax-gold', 'eur') },
-  { name: 'Silber', unit: '1 Feinunze · EUR', logo: LOGOS.silver, load: () => coinQuote('kinesis-silver', 'eur') },
-  { name: 'All-World', unit: 'Vanguard · EUR', logo: LOGOS.world, load: () => onvistaQuote('instruments/FUND', 'IE00BK5BQT80') },
-  { name: 'DAX', unit: 'Index · Punkte', logo: LOGOS.dax, load: () => onvistaQuote('indices', 'DE0008469008') },
-  { name: 'S&amp;P 500', unit: 'Index · Punkte', logo: LOGOS.spx, load: () => onvistaQuote('indices', 'US78378X1072') },
-  { name: 'Euro Stoxx 50', unit: 'Index · Punkte', logo: LOGOS.stoxx, load: () => onvistaQuote('indices', 'EU0009658145') },
+  { name: 'Bitcoin', unit: 'in USD', source: 'CoinGecko', logo: LOGOS.btc, load: () => coinQuote('bitcoin', 'usd') },
+  { name: 'Bitcoin', unit: 'in EUR', source: 'CoinGecko', logo: LOGOS.btc, load: () => coinQuote('bitcoin', 'eur') },
+  { name: 'Gold', unit: '1 Feinunze · EUR', source: 'PAXG · CoinGecko', logo: LOGOS.gold, load: () => coinQuote('pax-gold', 'eur') },
+  { name: 'Silber', unit: '1 Feinunze · EUR', source: 'KAG · CoinGecko', logo: LOGOS.silver, load: () => coinQuote('kinesis-silver', 'eur') },
+  { name: 'All-World', unit: 'Vanguard · EUR', source: 'Tradegate · onvista', logo: LOGOS.world, load: () => onvistaQuote('instruments/FUND', 'IE00BK5BQT80', TRADEGATE_ALL_WORLD) },
+  { name: 'DAX', unit: 'Index · Punkte', source: 'onvista', logo: LOGOS.dax, load: () => onvistaQuote('indices', 'DE0008469008') },
+  { name: 'S&amp;P 500', unit: 'Index · Punkte', source: 'onvista', logo: LOGOS.spx, load: () => onvistaQuote('indices', 'US78378X1072') },
+  { name: 'Euro Stoxx 50', unit: 'Index · Punkte', source: 'onvista', logo: LOGOS.stoxx, load: () => onvistaQuote('indices', 'EU0009658145') },
 ];
 
 const VIEW_LABELS = {
@@ -143,9 +146,16 @@ async function coinQuote(id, currency) {
 // kind is the onvista path for the instrument type ('instruments/FUND', 'indices'); index levels are points,
 // not a currency. Funds use the generic instruments path: onvista answers every request to the
 // funds/... path with HTTP 429, also the first one.
-async function onvistaQuote(kind, isin) {
-  const { quote, cnPerformance } = await getJson(`${ONVISTA}/${kind}/ISIN:${isin}/snapshot`);
+// idNotation selects the exchange. Without it onvista selects one, and its name is shown in the tile.
+async function onvistaQuote(kind, isin, idNotation) {
+  const query = idNotation ? `?idNotation=${idNotation}` : '';
+  const { quote, cnPerformance } = await getJson(`${ONVISTA}/${kind}/ISIN:${isin}/snapshot${query}`);
+  // Never show the price or the percentages of a different exchange than the requested one.
+  if (idNotation && (quote.market.idNotation !== idNotation || cnPerformance.idNotation !== idNotation)) {
+    throw new Error('Börsenplatz nicht geliefert');
+  }
   return {
+    market: idNotation ? null : quote.market.name, // a fixed exchange is already part of tile.source
     currency: kind === 'indices' ? null : quote.isoCurrency,
     current: quote.last,
     today: quote.performancePct, // change against the previous close (quote.previousLast)
@@ -188,11 +198,12 @@ const tileEls = TILES.map((tile) => {
   el.className = 'tile';
   el.innerHTML = `
     <div class="tile-head">${tile.logo}
-      <div><div class="tile-name">${tile.name}</div><div class="tile-unit">${tile.unit}</div></div>
+      <div><div class="tile-name">${tile.name}</div><div class="tile-unit">${tile.unit}</div>
+        <div class="tile-source">${tile.source}</div></div>
     </div>
     <div class="tile-body"></div>`;
   document.getElementById('tiles').append(el);
-  return el.querySelector('.tile-body');
+  return { body: el.querySelector('.tile-body'), source: el.querySelector('.tile-source'), tile };
 });
 
 const viewButtons = document.querySelectorAll('.views button');
@@ -202,7 +213,11 @@ let results = [];
 let lastLoad = 0;
 
 function render() {
-  tileEls.forEach((el, i) => { el.innerHTML = renderBody(results[i], view); });
+  tileEls.forEach(({ body, source, tile }, i) => {
+    body.innerHTML = renderBody(results[i], view);
+    const market = results[i]?.quote?.market;
+    source.textContent = market ? `${market} · ${tile.source}` : tile.source;
+  });
   viewButtons.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === view)));
 }
 

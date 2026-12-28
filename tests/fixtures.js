@@ -34,10 +34,11 @@ function marketChart(scale) {
   return { prices };
 }
 
-function snapshot({ last, currency, today, yesterday, w1, w4, ytd }) {
+function snapshot({ market = 'UBS Indikation', idNotation = 1, last, currency, today, yesterday, w1, w4, ytd }) {
   return {
-    quote: { last, isoCurrency: currency, datetimeLast: '2026-11-06T11:55:00.000+00:00', performancePct: today },
+    quote: { market: { name: market, idNotation }, last, isoCurrency: currency, datetimeLast: '2026-11-06T11:55:00.000+00:00', performancePct: today },
     cnPerformance: {
+      idNotation,
       performanceRelD1: yesterday,
       performanceRelW1: w1,
       performanceRelW4: w4,
@@ -48,7 +49,7 @@ function snapshot({ last, currency, today, yesterday, w1, w4, ytd }) {
 
 const ONVISTA = {
   'instruments/FUND/ISIN:IE00BK5BQT80': snapshot({
-    last: 164.5, currency: 'EUR', today: 0.62, yesterday: -3.86, w1: -4.06, w4: -5.61, ytd: 12.49,
+    market: 'Tradegate BSX', idNotation: 264715168, last: 164.5, currency: 'EUR', today: 0.62, yesterday: -3.86, w1: -4.06, w4: -5.61, ytd: 12.49,
   }),
   'indices/ISIN:DE0008469008': snapshot({
     last: 25980.54, currency: 'EUR', today: -1.22, yesterday: -1.67, w1: 0.42, w4: 3.46, ytd: 6.74,

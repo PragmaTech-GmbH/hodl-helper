@@ -10,8 +10,10 @@ in jeder Kachel unter der Veränderung.
 | Bitcoin USD, Bitcoin EUR | CoinGecko `market_chart` | |
 | Gold (EUR, 1 oz) | CoinGecko, Token PAX Gold (PAXG) | 1 Token = 1 Feinunze, weicht minimal vom Spotpreis ab |
 | Silber (EUR, 1 oz) | CoinGecko, Token Kinesis Silver (KAG) | 1 Token = 1 Feinunze, weicht minimal vom Spotpreis ab |
-| Vanguard FTSE All-World (VWCE) | onvista Snapshot-API | Performance von onvista vorberechnet |
+| Vanguard FTSE All-World (VWCE) | onvista Snapshot-API, nur Tradegate (EUR) | Performance von onvista vorberechnet |
 | DAX, S&P 500, Euro Stoxx 50 | onvista Snapshot-API | Stand in Punkten; außerhalb der Handelszeiten Indikation der Banken |
+
+Jede Kachel zeigt ihre Quelle, bei den Indizes auch den von onvista gewählten Kursgeber.
 
 Beide APIs senden `Access-Control-Allow-Origin: *`, der Browser ruft sie direkt auf.
 Aktualisierung alle 5 Minuten und beim Zurückkehren in den Tab.
