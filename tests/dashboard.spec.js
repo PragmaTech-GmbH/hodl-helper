@@ -1,7 +1,7 @@
 // End-to-end tests against the real page with stubbed CoinGecko and onvista responses
 // (see fixtures.js for the prices behind the expected numbers).
 const { test, expect } = require('@playwright/test');
-const { openDashboard } = require('./fixtures');
+const { openDashboard, stubApis } = require('./fixtures');
 
 const tile = (page, text) => page.locator('.tile', { hasText: text });
 
@@ -48,6 +48,31 @@ test('switches views without fetching again', async ({ page }) => {
     await expect(tile(page, 'All-World').locator('.detail')).toHaveText(`${detail} · 164,50 €`);
   }
   expect(requests).toHaveLength(8);
+});
+
+test('shows the source of each price', async ({ page }) => {
+  const requests = await openDashboard(page);
+
+  await expect(page.locator('.tile-source')).toHaveText([
+    'CoinGecko', 'CoinGecko', 'PAXG · CoinGecko', 'KAG · CoinGecko', 'Tradegate · onvista',
+    'UBS Indikation · onvista', 'UBS Indikation · onvista', 'UBS Indikation · onvista',
+  ]);
+  expect(requests.find((url) => url.includes('IE00BK5BQT80'))).toContain('?idNotation=264715168');
+});
+
+test('rejects an ETF quote from another exchange than Tradegate', async ({ page }) => {
+  await stubApis(page);
+  await page.route('**/instruments/FUND/**', (route) => route.fulfill({
+    headers: { 'access-control-allow-origin': '*' },
+    json: {
+      quote: { market: { name: 'Nasdaq OTC', idNotation: 306261263 }, last: 184.56, isoCurrency: 'USD' },
+      cnPerformance: { idNotation: 306261263 },
+    },
+  }));
+  await page.goto('/');
+
+  await expect(tile(page, 'All-World').locator('.error')).toHaveText('Nicht verfügbar (Börsenplatz nicht geliefert)');
+  await expect(tile(page, 'All-World').locator('.tile-source')).toHaveText('Tradegate · onvista');
 });
 
 test('colors gains green and losses red', async ({ page }) => {

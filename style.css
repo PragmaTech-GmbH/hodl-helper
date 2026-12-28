@@ -74,7 +74,7 @@ main {
 .tile-head { display: flex; align-items: center; gap: .55rem; margin-bottom: .8rem; }
 .tile-head svg { width: 32px; height: 32px; flex: none; }
 .tile-name { font-weight: 600; font-size: .95rem; line-height: 1.2; }
-.tile-unit { color: var(--muted); font-size: .75rem; }
+.tile-unit, .tile-source { color: var(--muted); font-size: .75rem; }
 
 .value {
   margin-top: auto;
